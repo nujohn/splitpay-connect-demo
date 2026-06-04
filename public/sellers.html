@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SplitPay — Sellers</title>
+  <style>
+    body { font-family:-apple-system,system-ui,sans-serif; color:#1a1a2e; margin:0; background:#f7f7fb; }
+    .wrap { max-width:640px; margin:0 auto; padding:40px 20px; }
+    nav { display:flex; gap:14px; font-weight:700; font-size:14px; margin-bottom:24px; } a { color:#635bff; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:24px; margin-bottom:18px; }
+    label { display:block; font-size:13px; font-weight:700; color:#6b7280; margin:12px 0 4px; }
+    input { width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px; }
+    button { background:#635bff; color:#fff; border:0; border-radius:10px; padding:12px 18px; font-weight:800; cursor:pointer; margin-top:16px; }
+    .row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #eee; }
+    .badge { font-size:12px; font-weight:800; padding:3px 8px; border-radius:999px; }
+    .on { background:#dcfce7; color:#166534; } .off { background:#fee2e2; color:#991b1b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="/">Storefront</a><a href="/sellers.html">Sellers</a><a href="/orders.html">Reconciliation</a></nav>
+    <h1>Sellers</h1>
+    <p style="color:#6b7280">Onboard a seller via Stripe Connect Express. Use Stripe's test onboarding (any test info). Once the <code>account.updated</code> webhook flips "charges enabled", they appear in the storefront.</p>
+    <div class="card">
+      <label>Name</label><input id="name" value="Test Seller" />
+      <label>Email</label><input id="email" placeholder="seller@example.com" />
+      <button id="create">Create + onboard</button>
+    </div>
+    <div class="card"><h3>Existing sellers</h3><div id="list">Loading…</div></div>
+  </div>
+  <script>
+    async function load() {
+      const sellers = await (await fetch('/sellers')).json();
+      document.getElementById('list').innerHTML = sellers.length ? sellers.map(s => `
+        <div class="row"><div><b>${s.name}</b><br><span style="color:#6b7280;font-size:13px">${s.email}</span></div>
+        <span class="badge ${s.chargesEnabled?'on':'off'}">${s.chargesEnabled?'charges enabled':'onboarding incomplete'}</span></div>`).join('')
+        : '<p style="color:#6b7280">None yet.</p>';
+    }
+    document.getElementById('create').onclick = async () => {
+      const r = await fetch('/sellers', { method:'POST', headers:{'content-type':'application/json'},
+        body: JSON.stringify({ name: document.getElementById('name').value, email: document.getElementById('email').value }) });
+      const d = await r.json();
+      if (d.onboardingUrl) location.href = d.onboardingUrl; else alert(d.error || 'error');
+    };
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+// SplitPay — minimal Connect marketplace schema.
+// Three tables tell the whole story: who sells, what was bought, and which Stripe events we've processed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// A merchant on the platform. Backed by a Stripe Connect (Express) account.
+model Seller {
+  id                 String   @id @default(cuid())
+  name               String
+  email              String   @unique
+  /// Stripe Connect account id (acct_...). Null until onboarding starts.
+  stripeAccountId    String?  @unique
+  /// Mirrors Stripe's account.charges_enabled — can this seller actually be paid?
+  chargesEnabled     Boolean  @default(false)
+  payoutsEnabled     Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  orders             Order[]
+}
+
+/// A purchase routed to a seller, with the platform taking an application fee.
+model Order {
+  id                   String   @id @default(cuid())
+  seller               Seller   @relation(fields: [sellerId], references: [id])
+  sellerId             String
+  description          String
+  /// All amounts in the smallest currency unit (cents). Avoids float drift — never use floats for money.
+  amountSubtotal       Int
+  amountTax            Int      @default(0)
+  applicationFee       Int      // what the platform keeps; computed on subtotal only
+  currency             String   @default("usd")
+  status               String   @default("pending") // pending | paid | refunded | failed
+  stripePaymentIntentId String? @unique
+  stripeChargeId       String?
+  cardBrand            String?
+  cardLast4            String?
+  createdAt            DateTime @default(now())
+  paidAt               DateTime?
+}
+
+/// Idempotency ledger. Every webhook checks here BEFORE acting, and records here AFTER.
+/// Stripe delivers events at-least-once; this is what stops double-processing.
+model ProcessedEvent {
+  id          String   @id // the Stripe event id (evt_...)
+  type        String
+  processedAt DateTime @default(now())
+}

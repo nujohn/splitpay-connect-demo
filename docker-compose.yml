@@ -1,0 +1,23 @@
+# Local Postgres for SplitPay development.
+#   docker compose up -d
+# Matches the DATABASE_URL in .env.example.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: splitpay-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: splitpay
+    ports:
+      - "5432:5432"
+    volumes:
+      - splitpay-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  splitpay-pgdata:

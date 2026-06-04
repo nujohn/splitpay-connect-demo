@@ -1,0 +1,24 @@
+{
+  "name": "splitpay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A minimal but real Stripe Connect marketplace — flagship demo for fractional CTO / payments consulting.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "stripe:listen": "stripe listen --forward-to localhost:4242/webhooks/stripe"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "stripe": "^17.5.0"
+  },
+  "devDependencies": {
+    "prisma": "^5.22.0"
+  }
+}

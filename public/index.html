@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SplitPay — Storefront</title>
+  <script src="https://js.stripe.com/v3/"></script>
+  <style>
+    :root { --ink:#1a1a2e; --muted:#6b7280; --line:#e5e7eb; --brand:#635bff; }
+    * { box-sizing:border-box; }
+    body { font-family:-apple-system,system-ui,sans-serif; color:var(--ink); margin:0; background:#f7f7fb; }
+    .wrap { max-width:640px; margin:0 auto; padding:40px 20px; }
+    h1 { letter-spacing:-.03em; } a { color:var(--brand); }
+    nav { display:flex; gap:14px; font-weight:700; font-size:14px; margin-bottom:24px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; margin-bottom:18px; box-shadow:0 8px 24px rgba(20,20,50,.05); }
+    label { display:block; font-size:13px; font-weight:700; color:var(--muted); margin:12px 0 4px; }
+    select, input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; }
+    button { background:var(--brand); color:#fff; border:0; border-radius:10px; padding:12px 18px; font-weight:800; font-size:15px; cursor:pointer; margin-top:16px; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .muted { color:var(--muted); font-size:14px; } .split { display:flex; justify-content:space-between; padding:6px 0; }
+    #payment-element { margin-top:16px; } .ok { color:#16a34a; font-weight:800; } .err { color:#dc2626; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="/">Storefront</a><a href="/sellers.html">Sellers</a><a href="/orders.html">Reconciliation</a></nav>
+    <h1>SplitPay</h1>
+    <p class="muted">A real Stripe Connect marketplace. Buy from an onboarded seller — the platform takes a fee, the rest goes to them. Test mode; card <b>4242&nbsp;4242&nbsp;4242&nbsp;4242</b>.</p>
+
+    <div class="card">
+      <label>Seller</label>
+      <select id="seller"></select>
+      <label>Item</label>
+      <input id="desc" value="Demo item" />
+      <label>Subtotal (USD)</label>
+      <input id="subtotal" type="number" value="20.00" step="0.01" />
+      <label>Tax (USD)</label>
+      <input id="tax" type="number" value="1.88" step="0.01" />
+      <button id="create">Start payment</button>
+      <div id="quote" class="muted"></div>
+    </div>
+
+    <div class="card" id="paybox" style="display:none">
+      <div id="payment-element"></div>
+      <button id="pay">Pay now</button>
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <script>
+    let stripe, elements, clientSecret;
+    async function boot() {
+      const { publishableKey } = await (await fetch('/config')).json();
+      stripe = Stripe(publishableKey);
+      const sellers = await (await fetch('/sellers')).json();
+      const sel = document.getElementById('seller');
+      sel.innerHTML = sellers.filter(s => s.chargesEnabled)
+        .map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+        || '<option value="">— no onboarded sellers yet —</option>';
+    }
+    document.getElementById('create').onclick = async () => {
+      const sellerId = document.getElementById('seller').value;
+      if (!sellerId) return alert('Onboard a seller first (Sellers tab).');
+      const amountSubtotal = Math.round(parseFloat(document.getElementById('subtotal').value) * 100);
+      const amountTax = Math.round(parseFloat(document.getElementById('tax').value) * 100);
+      const r = await fetch('/orders', { method:'POST', headers:{'content-type':'application/json'},
+        body: JSON.stringify({ sellerId, description: document.getElementById('desc').value, amountSubtotal, amountTax }) });
+      const d = await r.json();
+      if (d.error) return document.getElementById('quote').innerHTML = `<span class="err">${d.error}</span>`;
+      clientSecret = d.clientSecret;
+      document.getElementById('quote').innerHTML =
+        `<div class="split"><span>Total charged</span><b>$${(d.amountTotal/100).toFixed(2)}</b></div>
+         <div class="split"><span>Platform fee (on subtotal only)</span><b>$${(d.applicationFee/100).toFixed(2)}</b></div>
+         <div class="split"><span>Seller receives</span><b>$${(d.sellerReceives/100).toFixed(2)}</b></div>`;
+      elements = stripe.elements({ clientSecret });
+      elements.create('payment').mount('#payment-element');
+      document.getElementById('paybox').style.display = 'block';
+    };
+    document.getElementById('pay').onclick = async () => {
+      const { error } = await stripe.confirmPayment({ elements, redirect: 'if_required' });
+      document.getElementById('result').innerHTML = error
+        ? `<p class="err">${error.message}</p>`
+        : `<p class="ok">Paid. The webhook will mark the order paid — check Reconciliation.</p>`;
+    };
+    boot();
+  </script>
+</body>
+</html>

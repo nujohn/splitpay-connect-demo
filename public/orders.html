@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SplitPay — Reconciliation</title>
+  <style>
+    body { font-family:-apple-system,system-ui,sans-serif; color:#1a1a2e; margin:0; background:#f7f7fb; }
+    .wrap { max-width:860px; margin:0 auto; padding:40px 20px; }
+    nav { display:flex; gap:14px; font-weight:700; font-size:14px; margin-bottom:24px; } a { color:#635bff; }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 8px 24px rgba(20,20,50,.05); }
+    th, td { text-align:left; padding:12px 14px; border-bottom:1px solid #eee; font-size:13px; }
+    th { background:#f3f4f6; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#6b7280; }
+    .badge { font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; }
+    .paid{background:#dcfce7;color:#166534}.pending{background:#fef9c3;color:#854d0e}.refunded{background:#e0e7ff;color:#3730a3}.failed{background:#fee2e2;color:#991b1b}
+    code { font-size:11px; color:#6b7280; } button { font-size:12px; padding:5px 10px; border:1px solid #e5e7eb; background:#fff; border-radius:8px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="/">Storefront</a><a href="/sellers.html">Sellers</a><a href="/orders.html">Reconciliation</a></nav>
+    <h1>Reconciliation</h1>
+    <p style="color:#6b7280">Every order with its Stripe ids — the audit trail. Status is driven by webhooks, not optimistic client updates.</p>
+    <table><thead><tr><th>Order</th><th>Seller</th><th>Subtotal</th><th>Fee</th><th>Status</th><th>PaymentIntent</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td>Loading…</td></tr></tbody></table>
+  </div>
+  <script>
+    async function load() {
+      const orders = await (await fetch('/orders')).json();
+      document.getElementById('rows').innerHTML = orders.map(o => `
+        <tr>
+          <td><code>${o.id.slice(0,8)}</code><br>${o.description}</td>
+          <td>${o.seller?.name || '—'}</td>
+          <td>$${(o.amountSubtotal/100).toFixed(2)}</td>
+          <td>$${(o.applicationFee/100).toFixed(2)}</td>
+          <td><span class="badge ${o.status}">${o.status}</span></td>
+          <td><code>${o.stripePaymentIntentId?.slice(0,14) || '—'}</code></td>
+          <td>${o.status==='paid' ? `<button onclick="refund('${o.id}')">Refund</button>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="7">No orders yet.</td></tr>';
+    }
+    async function refund(id) {
+      const r = await fetch(`/orders/${id}/refund`, { method:'POST' });
+      const d = await r.json();
+      if (d.error) alert(d.error); else load();
+    }
+    window.refund = refund; load();
+  </script>
+</body>
+</html>
